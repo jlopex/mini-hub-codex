@@ -353,7 +353,3 @@ ntm kill mini-hub-codex
 Confirm if prompted. Killing the session leaves the repository, commits, and worktrees in place. Finish with `git status --short --branch` and `git log -3 --oneline` to record the final state.
 
 Run `ntm list` again to confirm the target session is gone. Other sessions, if present, can remain running.
-
-### Validation record
-
-The fresh repeat in `mini-hub-codex-2` completed on December 29, 2026, at commit `29a6361`. Backend task `mini-hub-codex-2-nef`, frontend task `mini-hub-codex-2-3yk`, and integration task `mini-hub-codex-2-97f` were reviewed, merged, and closed. The coordinator verified backend tests, five frontend interaction tests, fresh dependency installation, API/CORS/assets, and SIGTERM cleanup on `main`. The human then verified adding and toggling a task in the browser, stopped the launcher with Ctrl+C, confirmed both ports were released, and killed the NTM session. Final checks showed a clean `main` and no tmux sessions. These commit and task IDs are historical evidence; use newly generated IDs for future runs.

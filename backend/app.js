@@ -7,7 +7,7 @@ function createApp() {
 
   app.use((req, res, next) => {
     res.set('Access-Control-Allow-Origin', '*');
-    res.set('Access-Control-Allow-Methods', 'GET, POST, PATCH, OPTIONS');
+    res.set('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
     res.set('Access-Control-Allow-Headers', 'Content-Type');
     if (req.method === 'OPTIONS') return res.sendStatus(204);
     next();
@@ -28,6 +28,12 @@ function createApp() {
     if (!task) return res.status(404).json({ error: 'Task not found' });
     task.done = !task.done;
     res.json(task);
+  });
+  app.delete('/api/tasks/:id', (req, res) => {
+    const index = tasks.findIndex(task => String(task.id) === req.params.id);
+    if (index === -1) return res.status(404).json({ error: 'Task not found' });
+    tasks.splice(index, 1);
+    res.status(204).end();
   });
   return app;
 }

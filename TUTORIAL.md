@@ -91,7 +91,7 @@ For a separate iteration, use a fresh directory and session name, such as `mini-
 
 ```fish
 mkdir -p ~/mini-hub-codex; and cd ~/mini-hub-codex
-git init
+git init -b main
 mkdir -p backend frontend
 
 printf '%s\n' '# API Contract - Minimal Task Manager
@@ -120,16 +120,17 @@ printf '%s\n' '# Hub-and-Spoke Architecture (Codex Team Protocol)
 - Use MCP Agent Mail for agent-to-agent communication and file leases. `ntm mail send` is for human instructions; it sends as HumanOverseer.
 - Follow the role assigned in your startup prompt: `coordinator`, `backend`, or `frontend`. If no role is assigned, wait for an assignment before starting application work.
 - Agent Mail names identify sessions; they do not determine roles. Keep the identity assigned by NTM.
+- Reusing a project path or NTM identity can expose mail from earlier runs; deleting the repository or stopping the session does not clear Agent Mail history. Treat stored messages as history until the current coordinator confirms an assignment for this run. Before acquiring a lease or editing, verify the task exists in the current canonical tracker, is open or in progress, and matches your assigned scope. If freshness is unclear, ask the coordinator through MCP Agent Mail and wait for confirmation; never resume an old assignment from inbox presence alone.
 - Discover current identities with `ntm mapping --session mini-hub-codex --json`. The first, second, and third Codex agents (`cod_1`, `cod_2`, `cod_3`) are coordinator, backend, and frontend. Exclude the user/control pane. Resolve your own identity using Agent Mail `resolve_pane_identity` when needed.
-- Verify identities before messaging. If a binding is missing, unverified, or disagrees with NTM, report the issue and pause dispatch; never guess a name or register a replacement recipient.
+- Check identities before messaging. For this local tutorial, allow legacy-unverified bindings only when assignment_state is current, lifecycle is running, assigned_name equals resolved_name, recorded_pid equals pane_pid, and discrepancies is empty. The binding remains unverified. Pause on missing identities, mismatches, or stale/dead panes; never guess a name or register a replacement recipient.
 
 ## Role: coordinator (first Codex agent)
 1. **DO NOT write application code** (neither in `backend/` nor `frontend/`). Plan, delegate, review, and merge.
 2. Run `bv --robot-triage` to inspect the task dependency graph.
-3. Discover the worker identities from the mapping, then delegate Backend to the backend worker and Frontend to the frontend worker using MCP Agent Mail `send_message`. Include your reply identity and remind workers to acquire file leases.
+3. Discover the worker identities from the mapping, then delegate Backend to the backend worker and Frontend to the frontend worker using MCP Agent Mail `send_message`. Include your reply identity, the current task ID and scope, and remind workers to acquire file leases. Use the canonical tracker in the root checkout to validate task state; old mailbox reports are not evidence of completion in this run.
 4. Use `ntm --robot-attention` or Agent Mail `fetch_inbox` to wait for reports without tight polling loops.
-5. **Quality Gate before Merge:** Inspect worker branches/worktrees against `API_CONTRACT.md` before running `ntm worktrees merge`.
-6. Once both implementation tasks are merged, assign the unblocked integration task to the backend worker. Explicitly authorize a root-level `run.sh` and require a file lease for it. Review and merge the result, then report completion.
+5. **Quality Gate before Merge:** Inspect worker branches/worktrees against `API_CONTRACT.md` and run appropriate independent checks. Preview `ntm worktrees merge` with `--dry-run`, then merge using the reviewed `--expected-source` and `--expected-target` commit IDs. Re-review if either commit changes.
+6. Once both implementation tasks are merged, assign the unblocked integration task to the backend worker. Explicitly authorize a root-level `run.sh` and require a file lease for it. Review and merge the result. Verify tests, fresh dependency installation, API/CORS/frontend serving, and launcher shutdown on main. Report the final commit, task status, Git state, and any limits of verification. Completed tasks do not automatically stop the NTM session; leave shutdown to the human unless instructed otherwise.
 
 ## Roles: backend and frontend (second and third Codex agents)
 1. On startup, check your inbox using Agent Mail `fetch_inbox` and wait for the coordinator to assign a task. Before editing, acquire a **file lease** for your assigned directory (`backend/*` for backend, `frontend/*` for frontend).
@@ -175,7 +176,10 @@ br dep add <ID_3> <ID_2>
 
 git add .beads/
 git commit -m "chore: define initial task dependency graph"
+br ready
 ```
+
+Only backend and frontend should be ready. Integration must remain blocked until both are closed.
 
 ## Step 4: Spawn the team with assigned roles
 
@@ -186,14 +190,21 @@ Create startup instructions for the three agents, with one `pane:N` entry per li
 ```fish
 mkdir -p .ntm
 printf '%s\n' \
-    'pane:0 You are the coordinator. Read AGENTS.md and API_CONTRACT.md. Run ntm mapping --session mini-hub-codex --json to discover and verify the current Agent Mail identities for cod_1 (coordinator), cod_2 (backend), and cod_3 (frontend). Use MCP Agent Mail for delegation and replies. Run bv --robot-triage, assign the implementation tasks, review and merge both workers, then assign the integration task to backend with a lease and explicit permission for root-level run.sh. Review and merge it, verify completion on main, and report to the human. Do not write application code. If identities are not ready, wait and retry discovery before dispatching.' \
-    'pane:1 You are the backend worker. Read AGENTS.md and API_CONTRACT.md. Keep your NTM-assigned Agent Mail identity, check your inbox, and wait for the coordinator to assign a task. Acquire a backend/* file lease before editing. Test your work, close the assigned task, and reply to the coordinator with results and branch/worktree details.' \
-    'pane:2 You are the frontend worker. Read AGENTS.md and API_CONTRACT.md. Keep your NTM-assigned Agent Mail identity, check your inbox, and wait for the coordinator to assign a task. Acquire a frontend/* file lease before editing. Test your work, close the assigned task, and reply to the coordinator with results and branch/worktree details.' \
+    'pane:0 You are the coordinator. Read AGENTS.md and API_CONTRACT.md. Run ntm mapping --session mini-hub-codex --json to discover the current Agent Mail identities for cod_1 (coordinator), cod_2 (backend), and cod_3 (frontend). Apply the local identity compatibility checks in AGENTS.md before dispatching. Use current tracker task IDs when assigning work; disregard completion reports from previous runs. Use MCP Agent Mail for delegation and replies. Run bv --robot-triage, assign the implementation tasks, review and merge both workers, then assign the integration task to backend with a lease and explicit permission for root-level run.sh. Review and merge it, verify completion on main, and report to the human. Do not write application code. If identities are not ready, wait and retry discovery before dispatching.' \
+    'pane:1 You are the backend worker. Read AGENTS.md and API_CONTRACT.md. Keep your NTM-assigned Agent Mail identity, check your inbox, and wait for a current-run coordinator assignment. Validate the task ID, status, and scope in the canonical tracker; do not act on old inbox assignments. Acquire a backend/* file lease before editing. Test your work, close the assigned task, and reply to the coordinator with results and branch/worktree details.' \
+    'pane:2 You are the frontend worker. Read AGENTS.md and API_CONTRACT.md. Keep your NTM-assigned Agent Mail identity, check your inbox, and wait for a current-run coordinator assignment. Validate the task ID, status, and scope in the canonical tracker; do not act on old inbox assignments. Acquire a frontend/* file lease before editing. Test your work, close the assigned task, and reply to the coordinator with results and branch/worktree details.' \
     > .ntm/marching-orders.txt
 
 git add .ntm/marching-orders.txt
 git commit -m "docs: define startup roles for the three agents"
 
+git status --short --branch
+ntm deps -v
+```
+
+Confirm the repository is clean and required tools are available, then launch:
+
+```fish
 ntm spawn mini-hub-codex --cod=3 --worktrees --marching-orders .ntm/marching-orders.txt --no-recovery --no-cass-context --verify-boot --safety
 ```
 
@@ -221,7 +232,7 @@ Refresh and inspect the current mapping after startup:
 ntm mapping --session mini-hub-codex --json
 ```
 
-The coordinator reads this mapping itself. You do not need to copy generated names into `AGENTS.md` or startup prompts. If a name is missing, unverified, or disagrees with its pane binding, resolve that issue before dispatching tasks. Refresh the mapping after restarting or replacing an agent.
+The coordinator reads this mapping itself. You do not need to copy generated names into `AGENTS.md` or startup prompts. Pause dispatch on missing identities, mismatches, stale/dead panes, or unverified bindings outside the local compatibility rule below. Refresh the mapping after restarting or replacing an agent.
 
 Each invocation of `ntm mapping` refreshes identity observations. Check assignments, name agreement, PID agreement, lifecycle, binding verification, and the top-level `discrepancies` list. Refreshing reports disagreements; it does not repair them by renaming agents. Recovered names can be reused after a previous pane is no longer live, so a familiar name alone does not establish the current binding.
 
@@ -229,11 +240,11 @@ Each invocation of `ntm mapping` refreshes identity observations. Check assignme
 
 The second iteration reported `legacy-unverified` bindings with `binding_verified: false`. All three entries had current assignments, running panes, equal assigned/resolved names, matching recorded/pane PIDs, and an empty `discrepancies` list. These checks do not make a legacy binding verified.
 
-The default rules above pause on unverified bindings. To reproduce the local compatibility exception, explicitly authorize it for the run and replace that rule in `AGENTS.md` before committing and spawning:
+The base rules in Step 2 and the repository's `AGENTS.md` include this compatibility exception for the local tutorial, so fresh copies inherit it without a separate per-run edit:
 
 > Check identities before messaging. For this local tutorial, allow legacy-unverified bindings only when assignment_state is current, lifecycle is running, assigned_name equals resolved_name, recorded_pid equals pane_pid, and discrepancies is empty. The binding remains unverified. Pause on missing identities, mismatches, or stale/dead panes; never guess a name or register a replacement recipient.
 
-Ensure every agent receives the same rule. If an already-running worker pauses under older instructions, explicitly confirm the exception in that worker's conversation and require it to reread the current rules and refresh the mapping before proceeding. In the completed run, the backend then acknowledged its assignment, acquired its file lease, and notified the coordinator through MCP Agent Mail.
+Ensure every agent receives the same rule before startup. A matching legacy binding under this rule does not require another confirmation. If an already-running worker pauses under older instructions, tell it that the current rule applies and require it to reread the current rules and refresh the mapping before proceeding. In the completed run, the backend then acknowledged its assignment, acquired its file lease, and notified the coordinator through MCP Agent Mail.
 
 | Concept | Example | Purpose |
 | --- | --- | --- |
@@ -242,6 +253,8 @@ Ensure every agent receives the same rule. If an already-running worker pauses u
 | Agent Mail identity | Generated name shown by `ntm mapping` | Addresses messages and owns file leases |
 
 ### Confirm startup roles and delegation
+
+Agent Mail history survives repository deletion and session shutdown. Reusing the same project path and agent identities can therefore expose old assignments, even with `--no-recovery --no-cass-context`. In the repeat run, the frontend initially selected an earlier inbox assignment before receiving the new one. It recovered by checking the tracker and obtaining the current task ID from the coordinator. Require a current-run coordinator assignment and validate its task ID and status in the canonical tracker before taking a lease or editing. If freshness is unclear, wait for coordinator confirmation. A distinct project path for each iteration also separates project mail histories.
 
 Use the pane IDs from the current mapping to inspect each agent's output. Substitute the current IDs; they can change between runs:
 
@@ -292,6 +305,10 @@ git log -3 --oneline
 
 Require the coordinator's final report to confirm all three tasks are closed, all components are reviewed and merged into `main`, component tests pass there, and an independent smoke test of the merged launcher passes. The second iteration checked GET/POST/PATCH, CORS/preflight, frontend HTML/JS/CSS serving, and shutdown. A worker's completion report or task closure alone does not confirm the merge.
 
+Include fresh dependency installation in the final checks: testing with an existing `node_modules` directory does not exercise that launcher path. Test occupied ports on both IPv4 and IPv6, and verify that termination or failure of either child stops its sibling. The repeat run exposed a macOS socket-reuse case where a bind-only probe missed an existing listener; the worker added connection probes and repeated the conflict tests. These are launcher review criteria, not a requirement to copy a particular implementation. Record which checks ran on worker branches and which were independently repeated on `main`.
+
+Frontend interaction tests with a DOM adapter and mocked API responses do not establish live browser behavior. Perform the browser checks below after the coordinator finishes its HTTP tests, so the two launches do not compete for ports.
+
 ### 3. Launch and test the application
 
 ```fish
@@ -334,3 +351,9 @@ ntm kill mini-hub-codex
 ```
 
 Confirm if prompted. Killing the session leaves the repository, commits, and worktrees in place. Finish with `git status --short --branch` and `git log -3 --oneline` to record the final state.
+
+Run `ntm list` again to confirm the target session is gone. Other sessions, if present, can remain running.
+
+### Validation record
+
+The fresh repeat in `mini-hub-codex-2` completed on December 29, 2026, at commit `29a6361`. Backend task `mini-hub-codex-2-nef`, frontend task `mini-hub-codex-2-3yk`, and integration task `mini-hub-codex-2-97f` were reviewed, merged, and closed. The coordinator verified backend tests, five frontend interaction tests, fresh dependency installation, API/CORS/assets, and SIGTERM cleanup on `main`. The human then verified adding and toggling a task in the browser, stopped the launcher with Ctrl+C, confirmed both ports were released, and killed the NTM session. Final checks showed a clean `main` and no tmux sessions. These commit and task IDs are historical evidence; use newly generated IDs for future runs.

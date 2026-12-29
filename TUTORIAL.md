@@ -92,12 +92,13 @@ ntm deps -v
 
 For a separate iteration, use a fresh directory and session name, such as `mini-hub-codex-2`. Replace the session name consistently in commands, `AGENTS.md`, and marching orders. Use the actual task IDs returned by `br`; their prefix alone does not establish which project an agent is working in.
 
-Keep a local copy of the reference repository. Replace `<REFERENCE_REPOSITORY>` below with its absolute path. Copy this guide into the new project before the initial commit: `AGENTS.md` refers agents to its coordination and merge procedures, so it must also be available in their worktrees.
+Agents require `AGENTS.md` for the complete team protocol and `API_CONTRACT.md` for application behavior. The merge procedure is included directly in `AGENTS.md`. This tutorial is a human reference, not a required agent input. Optionally keep a local copy using the reference repository path below.
 
 ```fish
 mkdir -p ~/mini-hub-codex; and cd ~/mini-hub-codex
 git init -b main
 mkdir -p backend frontend
+# Optional: keep this human reference locally.
 cp '<REFERENCE_REPOSITORY>/TUTORIAL.md' TUTORIAL.md
 
 printf '%s\n' '.DS_Store' 'backend/node_modules/' 'frontend/node_modules/' '.ntm/*' '!.ntm/marching-orders.txt' > .gitignore
@@ -137,7 +138,7 @@ printf '%s\n' '# Hub-and-Spoke Architecture (Codex Team Protocol)
 3. Reread the canonical root rules and inspect the existing tracker before each feature. Reuse an existing task only if it belongs to that request; do not reopen historical work. Create appropriately scoped tasks, acceptance criteria, owners, and dependencies in the root tracker. Use `bv --robot-triage` to inspect ready work. Operate `br` and `bv` yourself rather than asking the human to run them.
 4. For API changes, update and commit the coordination document `API_CONTRACT.md` before dispatch. Delegate through MCP Agent Mail using the checked mapping. Include the canonical root, your reply identity, current task ID, scope, and required file lease. Ensure workers safely receive updated rules and contracts before editing; never overwrite active changes. Accept completion reports only for current tasks and reviewed commits.
 5. Continue from worker reports without another human instruction. Wait without tight polling loops; resolve ordinary implementation issues with workers and escalate actual blockers.
-6. Review worker changes against `API_CONTRACT.md` and run independent checks. Merge only the reviewed source and target commits; re-review if either changes. Follow the merge procedure in TUTORIAL.md, Step 6.
+6. Review worker changes against `API_CONTRACT.md` and run independent checks. Both worker and target checkouts must be clean before merging. Preview with `ntm worktrees merge <AGENT_SLOT> --session <CURRENT_SESSION> --dry-run --json` using the checked slot and current session. Compare the proposed source and target SHAs with the reviewed worker commit and current main. Merge only those revisions with `ntm worktrees merge <AGENT_SLOT> --session <CURRENT_SESSION> --expected-source <REVIEWED_WORKER_SHA> --expected-target <REVIEWED_MAIN_SHA> --json`. If either SHA changes, repeat review, checks, and preview before merging. Preserve unrelated changes; do not reset or overwrite them.
 7. After the required implementation merges, assign integration changes to backend if needed; explicitly authorize root-level `run.sh` changes and a separate lease only when required. Review and merge any integration changes, then independently verify tests, fresh dependency installation, API/CORS/frontend serving, and launcher shutdown on main. Verify browser behavior when tooling is available and report limits. Do not create unnecessary launcher changes for an already-working feature.
 8. Worker task closure is not feature acceptance: keep final verification open until reviewed changes are merged and checked on main. Close the feature tasks, record final tracker state, and report behavior, final commit, test results, Git state, and verification limits. Release leases and return to waiting for the next feature request. Leave the NTM session running unless instructed to stop it.
 
@@ -202,7 +203,7 @@ Create startup instructions for the three agents, with one `pane:N` entry per li
 set team_session (basename (pwd))
 mkdir -p .ntm
 printf '%s\n' \
-    "pane:0 You are the coordinator. Read AGENTS.md, API_CONTRACT.md, and TUTORIAL.md from the canonical root checkout. Keep your NTM-assigned Agent Mail identity and discover current recipients with ntm mapping --session $team_session --json. Report readiness and wait for a fresh human feature request, either in this prompt or through HumanOverseer Agent Mail. Each fresh request authorizes the feature intake and delivery procedure in AGENTS.md without another kickoff: plan tasks in the root tracker, delegate through MCP Agent Mail, review, merge locally, verify, and report. Do not write application code or push remotely. Ignore historical assignments and completion reports. After delivery, wait for the next feature request and leave the session running." \
+    "pane:0 You are the coordinator. Read AGENTS.md and API_CONTRACT.md from the canonical root checkout. Keep your NTM-assigned Agent Mail identity and discover current recipients with ntm mapping --session $team_session --json. Report readiness and wait for a fresh human feature request, either in this prompt or through HumanOverseer Agent Mail. Each fresh request authorizes the feature intake and delivery procedure in AGENTS.md without another kickoff: plan tasks in the root tracker, delegate through MCP Agent Mail, review, merge locally, verify, and report. Do not write application code or push remotely. Ignore historical assignments and completion reports. After delivery, wait for the next feature request and leave the session running." \
     'pane:1 You are the backend worker. Read AGENTS.md and API_CONTRACT.md from the canonical root checkout. Keep your NTM-assigned Agent Mail identity. Report readiness and wait for a current-run coordinator assignment through MCP Agent Mail. That assignment authorizes scoped work without another human kickoff. Validate its task ID, status, and scope in the canonical root tracker, safely receive current rules and contract, and acquire an exclusive backend/* lease before editing. Test and commit on your assigned worktree branch, close only your implementation task in the root tracker, release leases, and report to the coordinator. Ignore historical assignments; do not edit outside assigned scope.' \
     'pane:2 You are the frontend worker. Read AGENTS.md and API_CONTRACT.md from the canonical root checkout. Keep your NTM-assigned Agent Mail identity. Report readiness and wait for a current-run coordinator assignment through MCP Agent Mail. That assignment authorizes scoped work without another human kickoff. Validate its task ID, status, and scope in the canonical root tracker, safely receive current rules and contract, and acquire an exclusive frontend/* lease before editing. Test and commit on your assigned worktree branch, close only your implementation task in the root tracker, release leases, and report to the coordinator. Ignore historical assignments; do not edit outside assigned scope.' \
     > .ntm/marching-orders.txt
@@ -211,11 +212,11 @@ git add -f .ntm/marching-orders.txt
 git commit -m "docs: define startup roles for the three agents"
 
 git status --short --branch
-git ls-files AGENTS.md API_CONTRACT.md TUTORIAL.md .ntm/marching-orders.txt
+git ls-files AGENTS.md API_CONTRACT.md .ntm/marching-orders.txt
 ntm deps -v
 ```
 
-Confirm the repository is clean, all four coordination files are listed as tracked, and required tools are available, then launch. The session name must resolve to this project directory under NTM's configured `projects_base`; check the actual working directory in Step 5 before dispatch:
+Confirm the repository is clean, all three operational files are listed as tracked, and required tools are available, then launch. The session name must resolve to this project directory under NTM's configured `projects_base`; check the actual working directory in Step 5 before dispatch:
 
 ```fish
 ntm spawn "$team_session" --cod=3 --worktrees --marching-orders .ntm/marching-orders.txt --no-recovery --no-cass-context --verify-boot --safety
@@ -456,7 +457,7 @@ If you prefer the browser, `ntm web --project-dir (pwd)` serves the dashboard at
 
 Changing marching-orders.txt does not replace instructions already loaded into a running conversation. For an older team, give this standing instruction once in its coordinator pane:
 
-> Reread the canonical root AGENTS.md and TUTORIAL.md Step 7. Replace the old setup-only restriction: fresh feature requests from me, in this prompt or through HumanOverseer Agent Mail, authorize the complete feature delivery procedure. Workers may act on your current-run assignments without another human kickoff. Apply current rules when assigning them. Report readiness and wait; do not create a feature or reopen historical tasks.
+> Reread the canonical root AGENTS.md. Replace the old setup-only restriction: fresh feature requests from me, in this prompt or through HumanOverseer Agent Mail, authorize the complete feature delivery procedure. Workers may act on your current-run assignments without another human kickoff. Apply current rules when assigning them. Report readiness and wait; do not create a feature or reopen historical tasks.
 
 Future sessions use the updated startup prompts in Step 4. Do not restart healthy agents or overwrite worktrees just to change already-readable coordination instructions. Before later implementation, the coordinator ensures workers have the current rules and contract.
 

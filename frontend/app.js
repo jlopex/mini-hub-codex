@@ -11,10 +11,13 @@ const retry = document.querySelector('#retry');
 const count = document.querySelector('#task-count');
 let tasks = [];
 let loaded = false;
+const deleting = new Set();
+const updating = new Set();
 
 async function request(url, options) {
   const response = await fetch(url, { ...options, signal: AbortSignal.timeout(10000) });
   if (!response.ok) throw new Error(`Request failed (${response.status}).`);
+  if (response.status === 204) return;
   return response.json();
 }
 
@@ -41,22 +44,47 @@ function render() {
     checkbox.type = 'checkbox';
     checkbox.checked = task.done;
     checkbox.id = `task-${task.id}`;
+    checkbox.disabled = deleting.has(task.id) || updating.has(task.id);
     const label = document.createElement('label');
     label.htmlFor = checkbox.id;
     label.textContent = task.title;
     checkbox.addEventListener('change', async () => {
-      checkbox.disabled = true;
+      if (deleting.has(task.id) || updating.has(task.id)) return;
+      updating.add(task.id);
       clearError();
+      render();
       try {
         const updated = await request(`${API}/${encodeURIComponent(task.id)}`, { method: 'PATCH' });
         tasks = tasks.map(current => current.id === task.id ? updated : current);
       } catch {
         showError('Could not update this task. Please try again.');
       } finally {
+        updating.delete(task.id);
         render();
       }
     });
-    item.append(checkbox, label);
+    const deleteButton = document.createElement('button');
+    deleteButton.type = 'button';
+    deleteButton.className = 'delete-task';
+    deleteButton.textContent = deleting.has(task.id) ? 'Deleting…' : 'Delete';
+    deleteButton.setAttribute('aria-label', `Delete task: ${task.title}`);
+    deleteButton.disabled = deleting.has(task.id) || updating.has(task.id);
+    deleteButton.addEventListener('click', async () => {
+      if (deleting.has(task.id) || updating.has(task.id)) return;
+      deleting.add(task.id);
+      clearError();
+      render();
+      try {
+        await request(`${API}/${encodeURIComponent(task.id)}`, { method: 'DELETE' });
+        tasks = tasks.filter(current => current.id !== task.id);
+      } catch {
+        showError(`Could not delete “${task.title}”. Please try again.`);
+      } finally {
+        deleting.delete(task.id);
+        render();
+      }
+    });
+    item.append(checkbox, label, deleteButton);
     list.append(item);
   }
 }

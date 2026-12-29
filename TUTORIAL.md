@@ -100,6 +100,8 @@ git init -b main
 mkdir -p backend frontend
 cp '<REFERENCE_REPOSITORY>/TUTORIAL.md' TUTORIAL.md
 
+printf '%s\n' '.DS_Store' 'backend/node_modules/' 'frontend/node_modules/' '.ntm/*' '!.ntm/marching-orders.txt' > .gitignore
+
 printf '%s\n' '# API Contract - Minimal Task Manager
 - Backend URL: http://localhost:3000 (Must enable CORS for *)
 - Frontend URL: http://localhost:8080
@@ -194,12 +196,13 @@ Only backend and frontend should be ready. Integration must remain blocked until
 
 Use stable roles in the instructions. Let NTM manage the Agent Mail identities and let the coordinator discover the current recipients automatically.
 
-Create startup instructions for the three agents, with one `pane:N` entry per line. Marching-order selectors use zero-based agent positions, excluding the user/control pane. `pane:0`, `pane:1`, and `pane:2` address `cod_1`, `cod_2`, and `cod_3`, respectively:
+Create startup instructions for the three agents, with one `pane:N` entry per line. Marching-order selectors use zero-based agent positions, excluding the user/control pane. `pane:0`, `pane:1`, and `pane:2` address `cod_1`, `cod_2`, and `cod_3`, respectively. Derive the session name from the canonical project directory so the coordinator receives the same name passed to `ntm spawn`:
 
 ```fish
+set team_session (basename (pwd))
 mkdir -p .ntm
 printf '%s\n' \
-    'pane:0 You are the coordinator. Read AGENTS.md, API_CONTRACT.md, and TUTORIAL.md from the canonical root checkout. Keep your NTM-assigned Agent Mail identity and discover current recipients with ntm mapping --session mini-hub-codex --json. Report readiness and wait for a fresh human feature request, either in this prompt or through HumanOverseer Agent Mail. Each fresh request authorizes the feature intake and delivery procedure in AGENTS.md without another kickoff: plan tasks in the root tracker, delegate through MCP Agent Mail, review, merge locally, verify, and report. Do not write application code or push remotely. Ignore historical assignments and completion reports. After delivery, wait for the next feature request and leave the session running.' \
+    "pane:0 You are the coordinator. Read AGENTS.md, API_CONTRACT.md, and TUTORIAL.md from the canonical root checkout. Keep your NTM-assigned Agent Mail identity and discover current recipients with ntm mapping --session $team_session --json. Report readiness and wait for a fresh human feature request, either in this prompt or through HumanOverseer Agent Mail. Each fresh request authorizes the feature intake and delivery procedure in AGENTS.md without another kickoff: plan tasks in the root tracker, delegate through MCP Agent Mail, review, merge locally, verify, and report. Do not write application code or push remotely. Ignore historical assignments and completion reports. After delivery, wait for the next feature request and leave the session running." \
     'pane:1 You are the backend worker. Read AGENTS.md and API_CONTRACT.md from the canonical root checkout. Keep your NTM-assigned Agent Mail identity. Report readiness and wait for a current-run coordinator assignment through MCP Agent Mail. That assignment authorizes scoped work without another human kickoff. Validate its task ID, status, and scope in the canonical root tracker, safely receive current rules and contract, and acquire an exclusive backend/* lease before editing. Test and commit on your assigned worktree branch, close only your implementation task in the root tracker, release leases, and report to the coordinator. Ignore historical assignments; do not edit outside assigned scope.' \
     'pane:2 You are the frontend worker. Read AGENTS.md and API_CONTRACT.md from the canonical root checkout. Keep your NTM-assigned Agent Mail identity. Report readiness and wait for a current-run coordinator assignment through MCP Agent Mail. That assignment authorizes scoped work without another human kickoff. Validate its task ID, status, and scope in the canonical root tracker, safely receive current rules and contract, and acquire an exclusive frontend/* lease before editing. Test and commit on your assigned worktree branch, close only your implementation task in the root tracker, release leases, and report to the coordinator. Ignore historical assignments; do not edit outside assigned scope.' \
     > .ntm/marching-orders.txt
@@ -208,13 +211,14 @@ git add -f .ntm/marching-orders.txt
 git commit -m "docs: define startup roles for the three agents"
 
 git status --short --branch
+git ls-files AGENTS.md API_CONTRACT.md TUTORIAL.md .ntm/marching-orders.txt
 ntm deps -v
 ```
 
-Confirm the repository is clean and required tools are available, then launch:
+Confirm the repository is clean, all four coordination files are listed as tracked, and required tools are available, then launch. The session name must resolve to this project directory under NTM's configured `projects_base`; check the actual working directory in Step 5 before dispatch:
 
 ```fish
-ntm spawn mini-hub-codex --cod=3 --worktrees --marching-orders .ntm/marching-orders.txt --no-recovery --no-cass-context --verify-boot --safety
+ntm spawn "$team_session" --cod=3 --worktrees --marching-orders .ntm/marching-orders.txt --no-recovery --no-cass-context --verify-boot --safety
 ```
 
 The startup prompts assign roles and leave the team ready for human requests. The first, second, and third Codex agents are `cod_1`, `cod_2`, and `cod_3`. NTM normally also creates a user/control pane, which is not an agent role.

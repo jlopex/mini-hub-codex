@@ -2,6 +2,8 @@
 
 Build a coordinated frontend and backend application with a Hub-and-Spoke team: one coordinator plans and reviews, while two workers implement the application in isolated Git worktrees.
 
+After the one-time setup, your normal interaction is to give the coordinator a feature request and receive a verified result. The coordinator operates the task tracker and communicates with workers. NTM keeps the team running; automatic scheduling and workflow templates are optional extensions, not prerequisites.
+
 | Setup | Tools |
 | --- | --- |
 | Orchestration | `ntm` + MCP Agent Mail |
@@ -23,6 +25,7 @@ Build a coordinated frontend and backend application with a Hub-and-Spoke team: 
 - [Step 4: Spawn the team with assigned roles](#step-4-spawn-the-team-with-assigned-roles)
 - [Step 5: Check role and identity discovery](#step-5-check-role-and-identity-discovery)
 - [Step 6: Monitor, verify, and run the application](#step-6-monitor-verify-and-run-the-application)
+- [Step 7: Request the next feature](#step-7-request-the-next-feature)
 
 > **Command conventions:** Run commands from Fish unless a block says otherwise. Replace all `<PLACEHOLDERS>` with actual values before running a command. Run project commands from the repository root.
 > **Agent rule:** Always use `bv --robot-triage` or `bv --robot-next`; bare `bv` opens an interactive TUI and can block an agent.
@@ -128,17 +131,19 @@ printf '%s\n' '# Hub-and-Spoke Architecture (Codex Team Protocol)
 
 ## Role: coordinator
 1. **DO NOT write application code** (neither in `backend/` nor `frontend/`). Plan, delegate, review, and merge.
-2. Run `bv --robot-triage` to inspect the task dependency graph.
-3. Delegate using the checked mapping. Include your reply identity, current task ID, scope, and required file lease. Accept completion reports only for current tasks and reviewed commits.
-4. Wait for worker reports without tight polling loops.
-5. Review worker changes against `API_CONTRACT.md` and run independent checks. Merge only the reviewed source and target commits; re-review if either changes. Follow the merge procedure in TUTORIAL.md, Step 6.
-6. After both implementation merges, assign integration to backend, explicitly authorizing root-level `run.sh` with its own lease. Review and merge it, then verify tests, fresh dependency installation, API/CORS/frontend serving, and launcher shutdown on main. Report the final commit, task status, Git state, and verification limits. Leave the NTM session running unless instructed to stop it.
+2. Accept a fresh human feature request in the active prompt or through HumanOverseer Agent Mail as authorization to plan, create tasks, delegate, review, merge locally, and verify that feature. Do not require another kickoff or confirmation for those steps. Ask only about a requirement that cannot reasonably be resolved or an actual blocker. Do not push remotely without authorization.
+3. Reread the canonical root rules and inspect the existing tracker before each feature. Reuse an existing task only if it belongs to that request; do not reopen historical work. Create appropriately scoped tasks, acceptance criteria, owners, and dependencies in the root tracker. Use `bv --robot-triage` to inspect ready work. Operate `br` and `bv` yourself rather than asking the human to run them.
+4. For API changes, update and commit the coordination document `API_CONTRACT.md` before dispatch. Delegate through MCP Agent Mail using the checked mapping. Include the canonical root, your reply identity, current task ID, scope, and required file lease. Ensure workers safely receive updated rules and contracts before editing; never overwrite active changes. Accept completion reports only for current tasks and reviewed commits.
+5. Continue from worker reports without another human instruction. Wait without tight polling loops; resolve ordinary implementation issues with workers and escalate actual blockers.
+6. Review worker changes against `API_CONTRACT.md` and run independent checks. Merge only the reviewed source and target commits; re-review if either changes. Follow the merge procedure in TUTORIAL.md, Step 6.
+7. After the required implementation merges, assign integration changes to backend if needed; explicitly authorize root-level `run.sh` changes and a separate lease only when required. Review and merge any integration changes, then independently verify tests, fresh dependency installation, API/CORS/frontend serving, and launcher shutdown on main. Verify browser behavior when tooling is available and report limits. Do not create unnecessary launcher changes for an already-working feature.
+8. Worker task closure is not feature acceptance: keep final verification open until reviewed changes are merged and checked on main. Close the feature tasks, record final tracker state, and report behavior, final commit, test results, Git state, and verification limits. Release leases and return to waiting for the next feature request. Leave the NTM session running unless instructed to stop it.
 
 ## Roles: backend and frontend
-1. Check your inbox for a current-run assignment. Validate it and acquire an exclusive lease for your assigned directory (`backend/*` or `frontend/*`) before editing.
+1. Check your inbox for a current-run coordinator assignment; that assignment authorizes work within its scope without another human kickoff. Validate it in the canonical root tracker, mark it in progress there, and acquire an exclusive lease for your assigned directory (`backend/*` or `frontend/*`) before editing.
 2. Never modify files outside your assigned directory and never alter `API_CONTRACT.md`. Exception: when explicitly assigned the integration task, the backend worker may create root-level `run.sh` after acquiring a file lease for it.
 3. Test locally and commit your changes on your assigned worktree branch.
-4. Close the task via `br close <TASK_ID>`, release your leases, and report a summary, test results, commit SHA, and branch/worktree to the coordinator.' > AGENTS.md
+4. Close only your implementation task via `br close <TASK_ID>` in the canonical root tracker, release your leases, and report a summary, test results, commit SHA, and branch/worktree to the coordinator. Do not close the final verification task.' > AGENTS.md
 
 git add AGENTS.md
 git commit -m "docs: add base Hub-and-Spoke protocol in AGENTS.md"
@@ -192,12 +197,12 @@ Create startup instructions for the three agents, with one `pane:N` entry per li
 ```fish
 mkdir -p .ntm
 printf '%s\n' \
-    'pane:0 You are the coordinator. Read AGENTS.md and API_CONTRACT.md. Run ntm mapping --session mini-hub-codex --json to discover the current Agent Mail identities for cod_1 (coordinator), cod_2 (backend), and cod_3 (frontend). Apply the local identity compatibility checks in AGENTS.md before dispatching. Use current tracker task IDs when assigning work; disregard completion reports from previous runs. Use MCP Agent Mail for delegation and replies. Run bv --robot-triage, assign the implementation tasks, review and merge both workers, then assign the integration task to backend with a lease and explicit permission for root-level run.sh. Review and merge it, verify completion on main, and report to the human. Do not write application code. If identities are not ready, wait and retry discovery before dispatching.' \
-    'pane:1 You are the backend worker. Read AGENTS.md and API_CONTRACT.md. Keep your NTM-assigned Agent Mail identity, check your inbox, and wait for a current-run coordinator assignment. Validate the task ID, status, and scope in the canonical tracker; do not act on old inbox assignments. Acquire a backend/* file lease before editing. Test your work, close the assigned task, and reply to the coordinator with results and branch/worktree details.' \
-    'pane:2 You are the frontend worker. Read AGENTS.md and API_CONTRACT.md. Keep your NTM-assigned Agent Mail identity, check your inbox, and wait for a current-run coordinator assignment. Validate the task ID, status, and scope in the canonical tracker; do not act on old inbox assignments. Acquire a frontend/* file lease before editing. Test your work, close the assigned task, and reply to the coordinator with results and branch/worktree details.' \
+    'pane:0 You are the coordinator. Read AGENTS.md, API_CONTRACT.md, and TUTORIAL.md from the canonical root checkout. Keep your NTM-assigned Agent Mail identity and discover current recipients with ntm mapping --session mini-hub-codex --json. Report readiness and wait for a fresh human feature request, either in this prompt or through HumanOverseer Agent Mail. Each fresh request authorizes the feature intake and delivery procedure in AGENTS.md without another kickoff: plan tasks in the root tracker, delegate through MCP Agent Mail, review, merge locally, verify, and report. Do not write application code or push remotely. Ignore historical assignments and completion reports. After delivery, wait for the next feature request and leave the session running.' \
+    'pane:1 You are the backend worker. Read AGENTS.md and API_CONTRACT.md from the canonical root checkout. Keep your NTM-assigned Agent Mail identity. Report readiness and wait for a current-run coordinator assignment through MCP Agent Mail. That assignment authorizes scoped work without another human kickoff. Validate its task ID, status, and scope in the canonical root tracker, safely receive current rules and contract, and acquire an exclusive backend/* lease before editing. Test and commit on your assigned worktree branch, close only your implementation task in the root tracker, release leases, and report to the coordinator. Ignore historical assignments; do not edit outside assigned scope.' \
+    'pane:2 You are the frontend worker. Read AGENTS.md and API_CONTRACT.md from the canonical root checkout. Keep your NTM-assigned Agent Mail identity. Report readiness and wait for a current-run coordinator assignment through MCP Agent Mail. That assignment authorizes scoped work without another human kickoff. Validate its task ID, status, and scope in the canonical root tracker, safely receive current rules and contract, and acquire an exclusive frontend/* lease before editing. Test and commit on your assigned worktree branch, close only your implementation task in the root tracker, release leases, and report to the coordinator. Ignore historical assignments; do not edit outside assigned scope.' \
     > .ntm/marching-orders.txt
 
-git add .ntm/marching-orders.txt
+git add -f .ntm/marching-orders.txt
 git commit -m "docs: define startup roles for the three agents"
 
 git status --short --branch
@@ -210,7 +215,13 @@ Confirm the repository is clean and required tools are available, then launch:
 ntm spawn mini-hub-codex --cod=3 --worktrees --marching-orders .ntm/marching-orders.txt --no-recovery --no-cass-context --verify-boot --safety
 ```
 
-The startup prompts assign roles and start orchestration; no separate kickoff message or manual name substitution is needed. The first, second, and third Codex agents are `cod_1`, `cod_2`, and `cod_3`. NTM normally also creates a user/control pane, which is not an agent role.
+The startup prompts assign roles and leave the team ready for human requests. The first, second, and third Codex agents are `cod_1`, `cod_2`, and `cod_3`. NTM normally also creates a user/control pane, which is not an agent role.
+
+For the initial build, submit one request in the coordinator pane:
+
+> Implement the minimal task manager described in API_CONTRACT.md using the initial task graph I just created. Coordinate the workers, review and merge their changes, verify the integrated application, and report the result.
+
+The coordinator handles task assignment and delivery from there. After this build, the same session accepts additional features as described in Step 7. A fresh request in the coordinator prompt or through HumanOverseer Agent Mail authorizes its execution; the startup prompts do not impose a permanent setup-only restriction.
 
 > **Version check:** The second iteration was completed with NTM 1.42.0 and Codex CLI 0.178.0. Role delivery confirmed the zero-based marching-order selectors above. Confirm your installation supports these flags with `ntm spawn --help` and `ntm mapping --help`. `--verify-boot` checks that the agents reached working prompts; role delivery and identity checks follow in Step 5. `--no-recovery` and `--no-cass-context` exclude previous-session context from this fresh run; `--safety` refuses an existing session.
 
@@ -268,7 +279,7 @@ tmux capture-pane -p -t '<BACKEND_PANE_ID>' -S -80
 tmux capture-pane -p -t '<FRONTEND_PANE_ID>' -S -80
 ```
 
-Check that `cod_1` received the coordinator prompt and dispatched assignments through MCP Agent Mail. Check that `cod_2` and `cod_3` received their respective roles and assignments, acquired their directory leases before editing, and started work. A successful boot alone does not confirm these steps. Once both workers are progressing, monitor coordinator reports instead of repeatedly intervening in their conversations.
+After submitting the initial build request, check that `cod_1` received the coordinator prompt and dispatched assignments through MCP Agent Mail. Check that `cod_2` and `cod_3` received their respective roles and assignments, acquired their directory leases before editing, and started work. A successful boot alone does not confirm these steps. Once both workers are progressing, monitor coordinator reports instead of repeatedly intervening in their conversations.
 
 Agent Mail also accepts explicit task-style names, but changing an NTM-managed identity requires keeping its pane binding consistent. This tutorial keeps NTM-assigned names and discovers them automatically. NTM personas and workflow roles are available for more advanced setups; this three-agent exercise only needs startup role prompts.
 
@@ -361,7 +372,7 @@ git add .beads/
 git commit -m "chore: sync final closed beads state"
 ```
 
-When you have finished reviewing the reports, explicitly stop the team:
+To request another feature, keep the session running and continue to Step 7. Detach with **Ctrl+b**, then **d**; you can return later. If you have finished with this team, explicitly stop it:
 
 ```fish
 ntm list
@@ -371,3 +382,43 @@ ntm kill mini-hub-codex
 Confirm if prompted. Killing the session leaves the repository, commits, and worktrees in place. Finish with `git status --short --branch` and `git log -3 --oneline` to record the final state.
 
 Run `ntm list` again to confirm the target session is gone. Other sessions, if present, can remain running.
+
+## Step 7: Request the next feature
+
+Keep the existing team running. Open its terminals:
+
+```fish
+ntm attach mini-hub-codex
+```
+
+Select the coordinator (`cod_1`) and submit the behavior you want, for example:
+
+> Add filtering so I can switch between all, active, and completed tasks. Show all tasks initially, and keep the selected filter when I add or toggle a task.
+
+You do not need to supply task IDs, address workers, run `br` or `bv`, or tell the coordinator to continue after each completion report. The standing rules make each new feature request authorization to plan, delegate, review, merge locally, and verify. The coordinator asks only about a requirement it cannot reasonably resolve or an actual blocker. Remote pushes need separate authorization.
+
+The coordinator performs the same delivery procedure for every feature:
+
+1. Inspect the canonical root tracker and current Git state; define acceptance criteria and appropriately scoped tasks. Update the API contract first if needed.
+2. Delegate relevant tasks through Agent Mail to the checked backend/frontend identities. Workers validate current assignments, receive current rules and contracts safely, and lease their directories before editing.
+3. Handle worker questions and reports, review commits, request fixes when needed, and merge reviewed revisions.
+4. Verify the integrated result on main, then close final verification and report behavior, tests, final commit, Git state, and any limits.
+5. Release leases and wait for your next request, leaving the session available.
+
+Implementation tasks can close before review, but final verification stays open until changes are reviewed, merged, and independently checked. The coordinator operates `br` for task state and consults `bv` for ready work. Those tools are the team's shared memory and planning aids; they are not extra steps for the human.
+
+If you prefer the browser, `ntm web --project-dir (pwd)` serves the dashboard at <http://127.0.0.1:7337/> with Mail and Beads pages. Reuse an existing dashboard instead of starting a second one on the same port. HumanOverseer messages are another accepted request channel; browser submission itself still needs an end-to-end check in this environment. Direct input in the coordinator pane was exercised in the deletion run.
+
+### Updating a team that was started in setup-only mode
+
+Changing marching-orders.txt does not replace instructions already loaded into a running conversation. For an older team, give this standing instruction once in its coordinator pane:
+
+> Reread the canonical root AGENTS.md and TUTORIAL.md Step 7. Replace the old setup-only restriction: fresh feature requests from me, in this prompt or through HumanOverseer Agent Mail, authorize the complete feature delivery procedure. Workers may act on your current-run assignments without another human kickoff. Apply current rules when assigning them. Report readiness and wait; do not create a feature or reopen historical tasks.
+
+Future sessions use the updated startup prompts in Step 4. Do not restart healthy agents or overwrite worktrees just to change already-readable coordination instructions. Before later implementation, the coordinator ensures workers have the current rules and contract.
+
+### Measure whether it saves human work
+
+For the next feature, record whether one request reached a verified result without manual task creation, worker messaging, continuation nudges, or duplicate authorization. Record any human intervention and its cause. Passing a readiness check establishes that instructions were loaded; it does not establish that the next feature will complete autonomously.
+
+Keep NTM auto-assignment and workflow experiments outside the normal path for now. Consider them when a concrete problem appears, such as repeated stalls, missed stage transitions, or a backlog too large for the current coordinator. The success measure is fewer human interventions, not the number of enabled integrations.

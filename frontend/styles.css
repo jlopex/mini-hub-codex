@@ -1,0 +1,32 @@
+:root { color-scheme: light; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #242d29; background: #f5f4ef; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+.desk { width: min(100% - 40px, 720px); margin: 80px auto 36px; }
+.eyebrow { font-size: 11px; font-weight: 700; letter-spacing: 2px; color: #627568; }
+h1 { margin: 18px 0 12px; font-size: clamp(42px, 8vw, 64px); letter-spacing: -3px; font-weight: 650; }
+h1 span { color: #528366; }
+.intro { color: #657069; line-height: 1.6; margin-bottom: 36px; }
+.panel { background: #fff; padding: 32px; border: 1px solid #e0e5df; border-radius: 20px; box-shadow: 0 12px 40px #223a2910; }
+label { font-size: 14px; font-weight: 600; }
+.entry { display: flex; gap: 10px; margin: 12px 0 36px; }
+input[type="text"], input[name="title"] { min-width: 0; flex: 1; border: 1px solid #d5dcd5; border-radius: 9px; padding: 14px; font: inherit; background: #fafbf8; }
+button { border: 0; border-radius: 9px; padding: 13px 18px; color: white; background: #335f47; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+button:hover { background: #244b36; }
+button span { margin-left: 12px; }
+button:disabled, input:disabled { opacity: .6; cursor: wait; }
+:focus-visible { outline: 3px solid #96bba2; outline-offset: 3px; }
+.list-header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #e9ece7; padding-bottom: 16px; }
+h2 { font-size: 16px; margin: 0; }
+#task-count { font-size: 12px; color: #657069; }
+#status { color: #657069; font-size: 14px; padding: 20px 0; line-height: 1.6; }
+#error { color: #91352e; background: #fff2ef; border-radius: 8px; padding: 14px; margin-top: 16px; font-size: 14px; line-height: 1.5; }
+.retry { margin-top: 12px; }
+ul { list-style: none; padding: 0; margin: 0; }
+.task { display: flex; align-items: flex-start; gap: 14px; padding: 20px 0; border-bottom: 1px solid #edf0eb; }
+.task:last-child { border-bottom: 0; }
+.task input { width: 20px; height: 20px; margin: 0; accent-color: #335f47; flex-shrink: 0; cursor: pointer; }
+.task label { font-size: 15px; font-weight: 400; line-height: 1.5; overflow-wrap: anywhere; cursor: pointer; }
+.task.done label { text-decoration: line-through; color: #849087; }
+footer { margin-top: 24px; text-align: center; color: #7a857c; font-size: 12px; }
+[hidden] { display: none !important; }
+@media (max-width: 480px) { .desk { margin-top: 40px; } .panel { padding: 22px; } .entry { flex-direction: column; } .entry button { align-self: stretch; } }

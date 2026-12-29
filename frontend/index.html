@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Task desk</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main class="desk">
+    <header>
+      <p class="eyebrow">A LITTLE SPACE FOR WHAT'S NEXT</p>
+      <h1>Task desk<span aria-hidden="true">.</span></h1>
+      <p class="intro">Clear your mind. Make a list. Take the next step.</p>
+    </header>
+    <section class="panel" aria-labelledby="list-heading">
+      <form id="task-form">
+        <label for="task-title">What needs doing?</label>
+        <div class="entry">
+          <input id="task-title" name="title" placeholder="Add a task…" required maxlength="500" autocomplete="off">
+          <button id="add-task" type="submit">Add task <span aria-hidden="true">+</span></button>
+        </div>
+      </form>
+      <div class="list-header">
+        <h2 id="list-heading">Your tasks</h2>
+        <span id="task-count">—</span>
+      </div>
+      <p id="status" role="status" aria-live="polite">Loading your tasks…</p>
+      <div id="error" role="alert" hidden></div>
+      <button id="retry" class="retry" type="button" hidden>Try again</button>
+      <ul id="task-list" aria-label="Tasks"></ul>
+    </section>
+    <footer>One thing at a time.</footer>
+  </main>
+</body>
+</html>

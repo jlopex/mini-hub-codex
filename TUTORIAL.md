@@ -151,7 +151,9 @@ git commit -m "docs: add base Hub-and-Spoke protocol in AGENTS.md"
 
 ## Step 3: Build the task dependency graph
 
-Create the three tasks and link the integration task so it stays blocked until both Backend and Frontend complete:
+For the normal coordinator-driven flow, leave the tracker empty and continue to Step 4. Your initial build request authorizes the coordinator to create the tasks, acceptance criteria, owners, and dependencies. You do not need to operate `br` yourself. The coordinator can use separate launcher and final verification tasks, rather than combining them into one integration task.
+
+The commands below are an optional manual exercise to understand dependencies. If you choose it, create the three tasks and link integration so it stays blocked until both backend and frontend complete; tell the coordinator to use this current initial graph instead of duplicating it:
 
 ```fish
 # Task 1: Backend
@@ -219,7 +221,7 @@ The startup prompts assign roles and leave the team ready for human requests. Th
 
 For the initial build, submit one request in the coordinator pane:
 
-> Implement the minimal task manager described in API_CONTRACT.md using the initial task graph I just created. Coordinate the workers, review and merge their changes, verify the integrated application, and report the result.
+> Build the minimal task manager described in API_CONTRACT.md. Create and manage the required tasks, coordinate backend and frontend, provide run.sh, review and merge the changes, and verify the integrated application. Report the result and leave the session running.
 
 The coordinator handles task assignment and delivery from there. After this build, the same session accepts additional features as described in Step 7. A fresh request in the coordinator prompt or through HumanOverseer Agent Mail authorizes its execution; the startup prompts do not impose a permanent setup-only restriction.
 
@@ -299,6 +301,43 @@ ntm dashboard mini-hub-codex
 
 Press `q` to exit the dashboard. To inspect live panes, run `ntm attach mini-hub-codex`; detach from tmux with **Ctrl+b**, then **d**, to leave the agents running.
 
+#### Leave the terminal view without stopping agents
+
+Press **Ctrl+b**, release both keys, then press **d**. This detaches your terminal while the agents keep running. Return with `ntm attach mini-hub-codex`.
+
+`q` exits the NTM dashboard, not an attached tmux view. Commands such as `exit`, **Ctrl+d**, and **Ctrl+c** act on the selected shell or agent; they are not detach commands. Closing a worker pane can end its agent while leaving the session and other panes alive.
+
+#### Recover from accidentally closed worker panes
+
+Inspect the session before restarting anything. Run these from the canonical project root, using your actual session name:
+
+```fish
+set team_session 'mini-hub-codex'
+ntm list --json
+ntm coordinator status "$team_session" --json
+ntm mapping --session "$team_session" --json
+git status --short --branch
+git worktree list
+```
+
+Check each listed worker worktree with `git -C '<WORKTREE_PATH>' status --short --branch`. A session can survive with only its coordinator; missing panes appear as stale/exited bindings in the mapping. Pause assignment while those discrepancies exist. Do not send work to an old pane ID or assume a familiar agent name still has the same binding.
+
+For a clean team that has not started implementation, recreating the whole session is a simple recovery. Confirm there is no work in progress, all worktrees are clean, and the tracker has no active tasks before using this path. If implementation has started, inspect and preserve the work and task state before choosing a recovery procedure.
+
+After explicitly deciding to restart this team, stop only its named session, confirm when prompted, then recreate it with the original roles and isolated worktrees:
+
+```fish
+ntm kill "$team_session"
+ntm spawn "$team_session" --cod=3 --worktrees --marching-orders .ntm/marching-orders.txt --no-recovery --no-cass-context --verify-boot --safety
+ntm mapping --session "$team_session" --json
+```
+
+Killing the session preserves repository files, commits, and worktrees. It ends the running conversations. Agent Mail history also persists, even with `--no-recovery --no-cass-context`, so agents must disregard historical assignments and validate current tasks. NTM may reuse agent names with new pane IDs and process IDs. Refresh the mapping and repeat Step 5's identity and role checks; successful boot alone is insufficient. Verify both workers send fresh readiness reports and the coordinator acknowledges them before requesting the build. Leave unrelated sessions running.
+
+**Observed in the mini-hub-codex-3 check:** attaching was followed by the backend and frontend panes disappearing, while the coordinator and all Git worktrees survived. After a user-authorized restart, NTM reused WhiteHarbor, PearlKnoll, and RubyCrane with new pane/process bindings. All three role prompts arrived, the bindings passed the documented compatibility checks with no discrepancies, and the team reported readiness. The worktrees stayed clean, the tracker stayed empty, and no build was requested. This verifies recovery before implementation; it does not demonstrate recovery of in-flight work.
+
+On the first launch, the coordinator's role prompt was missing despite `--verify-boot` succeeding. Resending only that original role prompt restored readiness. Record such interventions separately from feature delivery; the restart delivered all three role prompts without that intervention.
+
 ### 2. Verify completion
 
 When `ntm dashboard` shows all workers as idle, verify that the work is finished and merged into `main`. Idle status alone does not confirm completion:
@@ -307,7 +346,7 @@ When `ntm dashboard` shows all workers as idle, verify that the work is finished
 # 1. Inspect the coordinator pane for its final report (use its current pane ID)
 tmux capture-pane -p -t '<COORDINATOR_PANE_ID>' -S -80
 
-# 2. Confirm all 3 tasks are marked 'closed'
+# 2. Confirm all current-run tasks, including final verification, are closed
 br list --all --json
 
 # 3. Confirm all code and run.sh exist on main
@@ -332,7 +371,7 @@ ntm worktrees merge cod_2 --session mini-hub-codex --expected-source <REVIEWED_W
 
 Use `cod_3` for frontend and `cod_2` again for integration. If either commit changes, repeat the review and preview instead of using stale IDs.
 
-Require the coordinator's final report to confirm all three tasks are closed, all components are reviewed and merged into `main`, component tests pass there, and an independent smoke test of the merged launcher passes. The second iteration checked GET/POST/PATCH, CORS/preflight, frontend HTML/JS/CSS serving, and shutdown. A worker's completion report or task closure alone does not confirm the merge.
+Require the coordinator's final report to confirm all current-run tasks are closed, all components are reviewed and merged into `main`, component tests pass there, and an independent smoke test of the merged launcher passes. The second iteration checked GET/POST/PATCH, CORS/preflight, frontend HTML/JS/CSS serving, and shutdown. A worker's completion report or task closure alone does not confirm the merge.
 
 Include fresh dependency installation in the final checks: testing with an existing `node_modules` directory does not exercise that launcher path. Test occupied ports on both IPv4 and IPv6, and verify that termination or failure of either child stops its sibling. The repeat run exposed a macOS socket-reuse case where a bind-only probe missed an existing listener; the worker added connection probes and repeated the conflict tests. These are launcher review criteria, not a requirement to copy a particular implementation. Record which checks ran on worker branches and which were independently repeated on `main`.
 
@@ -422,3 +461,13 @@ Future sessions use the updated startup prompts in Step 4. Do not restart health
 For the next feature, record whether one request reached a verified result without manual task creation, worker messaging, continuation nudges, or duplicate authorization. Record any human intervention and its cause. Passing a readiness check establishes that instructions were loaded; it does not establish that the next feature will complete autonomously.
 
 Keep NTM auto-assignment and workflow experiments outside the normal path for now. Consider them when a concrete problem appears, such as repeated stalls, missed stage transitions, or a backlog too large for the current coordinator. The success measure is fewer human interventions, not the number of enabled integrations.
+
+### Validation notes: mini-hub-codex-3
+
+On 2026-12-29, after the startup recovery recorded in Step 6, the human sent one initial-build request through `ntm mail send` to coordinator WhiteHarbor. The tracker was empty. The coordinator accepted the request without another kickoff and created four tasks: backend, frontend, launcher, and final verification. PearlKnoll and RubyCrane implemented their assigned scopes; WhiteHarbor reviewed exact commits, merged them, assigned launcher integration, and independently verified the result on main.
+
+All four tasks closed at final commit `88e590579dbe6ba7248cf410cdb0d99165e7ef6b`. Verification passed: five backend and two frontend component tests, fresh dependency installation, live API/CORS/static serving, port-conflict rejection, signal and child-exit cleanup, and real Chromium add/toggle/reload, offline recovery, and desktop/mobile checks. Tasks remain in memory and reset on API restart; Safari, Firefox, and assistive technologies were not tested.
+
+After the build request, no human task creation, worker messaging, continuation nudge, duplicate authorization, or implementation fix was needed. The observing assistant only read this project's state and agent output; it sent no additional agent instructions. Startup prompt recovery and the user-authorized session recreation happened before the request and are recorded separately. All checkouts were clean, leases released, application services stopped, and the NTM session left running. No remote push occurred.
+
+The final verification task `mini-hub-codex-3-nxg` records the evidence and limits. Temporary artifacts were saved under `/private/tmp/hub113-verification/` and `/private/tmp/mini-hub-codex-3-build-validation.json`; these paths are local evidence, not portable prerequisites. This validates one initial build from one request, not unattended recovery of in-flight work or every future feature.

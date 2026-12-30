@@ -17,7 +17,7 @@ Run the remaining commands in that new directory. Its name becomes the session n
 git init -b main
 mkdir backend frontend
 
-cp ../mini-hub-codex/templates/AGENTS.md AGENTS.md
+cp ../mini-hub-codex/tutorials/tutorial-2/templates/AGENTS.md AGENTS.md
 printf '%s\n' '.ntm/*' '!.ntm/personas.toml' 'node_modules/' '.DS_Store' > .gitignore
 printf '%s\n' '# API contract' '' 'The coordinator defines endpoints and shared types before implementation.' > API_CONTRACT.md
 

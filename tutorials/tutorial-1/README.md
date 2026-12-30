@@ -122,7 +122,7 @@ git commit -m "chore: initial project structure and API contract"
 Codex automatically reads `AGENTS.md` at startup. Create the base rules before spawning so every worktree inherits them:
 
 ```fish
-cp ../mini-hub-codex/templates/AGENTS.md AGENTS.md
+cp ../mini-hub-codex/tutorials/tutorial-1/templates/AGENTS.md AGENTS.md
 git add AGENTS.md
 git commit -m "docs: add base Hub-and-Spoke protocol in AGENTS.md"
 ```
@@ -237,7 +237,7 @@ Agents can use MCP Agent Mail `resolve_pane_identity` to resolve their own pane 
 
 The second iteration reported `legacy-unverified` bindings with `binding_verified: false`. All three entries had current assignments, running panes, equal assigned/resolved names, matching recorded/pane PIDs, and an empty `discrepancies` list. These checks do not make a legacy binding verified.
 
-The base rules in Step 2 and the shared `templates/AGENTS.md` include this compatibility exception for the local tutorial, so fresh copies inherit it without a separate per-run edit:
+The base rules in Step 2 and this tutorial's `templates/AGENTS.md` include this compatibility exception for the local tutorial, so fresh copies inherit it without a separate per-run edit:
 
 > Check identities before messaging. For this local tutorial, allow legacy-unverified bindings only when assignment_state is current, lifecycle is running, assigned_name equals resolved_name, recorded_pid equals pane_pid, and discrepancies is empty. The binding remains unverified. Pause on missing identities, mismatches, or stale/dead panes; never guess a name or register a replacement recipient.
 

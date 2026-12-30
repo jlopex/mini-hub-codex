@@ -1,0 +1,14 @@
+# Generated applications belong in separate sibling projects.
+/backend/
+/frontend/
+/run.sh
+/API_CONTRACT.md
+
+# Local experiment state and agent worktrees.
+/.beads/
+/.ntm/
+
+# Editor and OS artifacts.
+*.swp
+*.swo
+.DS_Store

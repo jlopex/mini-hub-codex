@@ -1,4 +1,4 @@
-# Autonomous Hub-and-Spoke AI Coding Tutorial
+# Tutorial 1: Team roles through marching orders
 
 Build a coordinated frontend and backend application with a Hub-and-Spoke team: one coordinator plans and reviews, while two workers implement the application in isolated Git worktrees.
 
@@ -27,7 +27,7 @@ After the one-time setup, your normal interaction is to give the coordinator a f
 - [Step 6: Monitor, verify, and run the application](#step-6-monitor-verify-and-run-the-application)
 - [Step 7: Request the next feature](#step-7-request-the-next-feature)
 
-> **Command conventions:** Run commands from Fish unless a block says otherwise. Replace all `<PLACEHOLDERS>` with actual values before running a command. Run project commands from the repository root.
+> **Command conventions:** Start in the `mini-hub-codex` reference repository. Run commands from Fish unless a block says otherwise. Replace all `<PLACEHOLDERS>` with actual values before running a command. Run project commands from the generated app checkout, outside this tutorial repository.
 > **Agent rule:** Always use `bv --robot-triage` or `bv --robot-next`; bare `bv` opens an interactive TUI and can block an agent.
 
 ## Prerequisites
@@ -88,18 +88,18 @@ ntm deps -v
 
 ## Step 1: Initialize the project and API contract
 
-> **Project naming:** `ntm spawn <session-name>` maps the session name to your directory name (or `projects_base` in `~/.config/ntm/config.toml`). Use `mini-hub-codex` consistently for this tutorial.
+> **Project naming:** `ntm spawn <session-name>` maps the session name to your directory name (or `projects_base` in `~/.config/ntm/config.toml`). Use `tutorial-1-app` consistently for this tutorial; it is a separate generated project.
 
-For a separate iteration, use a fresh directory and session name, such as `mini-hub-codex-2`. Replace the session name consistently in commands, `AGENTS.md`, and marching orders. Use the actual task IDs returned by `br`; their prefix alone does not establish which project an agent is working in.
+For a separate iteration, use a fresh directory and session name, such as `tutorial-1-app-2`. Replace the session name consistently in commands, `AGENTS.md`, and marching orders. Use the actual task IDs returned by `br`; their prefix alone does not establish which project an agent is working in.
 
 Agents require `AGENTS.md` for the complete team protocol and `API_CONTRACT.md` for application behavior. The merge procedure is included directly in `AGENTS.md`. This tutorial is a human reference, not a required agent input. Optionally keep a local copy using the reference repository path below.
 
 ```fish
-mkdir -p ~/mini-hub-codex; and cd ~/mini-hub-codex
+mkdir ../tutorial-1-app; and cd ../tutorial-1-app
 git init -b main
 mkdir -p backend frontend
 # Optional: keep this human reference locally.
-cp '<REFERENCE_REPOSITORY>/TUTORIAL.md' TUTORIAL.md
+cp ../mini-hub-codex/tutorials/tutorial-1/README.md TUTORIAL.md
 
 printf '%s\n' '.DS_Store' 'backend/node_modules/' 'frontend/node_modules/' '.ntm/*' '!.ntm/marching-orders.txt' > .gitignore
 
@@ -122,32 +122,7 @@ git commit -m "chore: initial project structure and API contract"
 Codex automatically reads `AGENTS.md` at startup. Create the base rules before spawning so every worktree inherits them:
 
 ```fish
-printf '%s\n' '# Hub-and-Spoke Architecture (Codex Team Protocol)
-
-## Universal Rules (ALL AGENTS)
-- Use `bv --robot-triage` or `bv --robot-next`; bare `bv` opens an interactive TUI.
-- Use MCP Agent Mail for agent-to-agent communication and file leases. Send messages using your verified NTM-assigned identity or a legacy binding that passes the compatibility checks below.
-- Follow the role assigned in your startup prompt: `coordinator`, `backend`, or `frontend`. If no role is assigned, wait for an assignment before starting application work.
-- Keep your NTM-assigned identity; names do not determine roles. Use the current NTM session mapping to identify recipients. Exclude the user/control pane.
-- Workers must act only on current-run coordinator assignments. Before taking a lease or editing, validate the task ID, open/in-progress status, and scope in the canonical tracker in the root checkout. Old inbox messages are not current assignments; ask the coordinator if freshness is unclear.
-- Check identities before messaging. For this local tutorial, allow legacy-unverified bindings only when assignment_state is current, lifecycle is running, assigned_name equals resolved_name, recorded_pid equals pane_pid, and discrepancies is empty. The binding remains unverified. Pause on missing identities, mismatches, or stale/dead panes; never guess a name or register a replacement recipient.
-
-## Role: coordinator
-1. **DO NOT write application code** (neither in `backend/` nor `frontend/`). Plan, delegate, review, and merge.
-2. Accept a fresh human feature request in the active prompt or through HumanOverseer Agent Mail as authorization to plan, create tasks, delegate, review, merge locally, and verify that feature. Do not require another kickoff or confirmation for those steps. Ask only about a requirement that cannot reasonably be resolved or an actual blocker. Do not push remotely without authorization.
-3. Reread the canonical root rules and inspect the existing tracker before each feature. Reuse an existing task only if it belongs to that request; do not reopen historical work. Create appropriately scoped tasks, acceptance criteria, owners, and dependencies in the root tracker. Use `bv --robot-triage` to inspect ready work. Operate `br` and `bv` yourself rather than asking the human to run them.
-4. For API changes, update and commit the coordination document `API_CONTRACT.md` before dispatch. Delegate through MCP Agent Mail using the checked mapping. Include the canonical root, your reply identity, current task ID, scope, and required file lease. Ensure workers safely receive updated rules and contracts before editing; never overwrite active changes. Accept completion reports only for current tasks and reviewed commits.
-5. Continue from worker reports without another human instruction. Wait without tight polling loops; resolve ordinary implementation issues with workers and escalate actual blockers.
-6. Review worker changes against `API_CONTRACT.md` and run independent checks. Both worker and target checkouts must be clean before merging. Preview with `ntm worktrees merge <AGENT_SLOT> --session <CURRENT_SESSION> --dry-run --json` using the checked slot and current session. Compare the proposed source and target SHAs with the reviewed worker commit and current main. Merge only those revisions with `ntm worktrees merge <AGENT_SLOT> --session <CURRENT_SESSION> --expected-source <REVIEWED_WORKER_SHA> --expected-target <REVIEWED_MAIN_SHA> --json`. If either SHA changes, repeat review, checks, and preview before merging. Preserve unrelated changes; do not reset or overwrite them.
-7. After the required implementation merges, assign integration changes to backend if needed; explicitly authorize root-level `run.sh` changes and a separate lease only when required. Review and merge any integration changes, then independently verify tests, fresh dependency installation, API/CORS/frontend serving, and launcher shutdown on main. Verify browser behavior when tooling is available and report limits. Do not create unnecessary launcher changes for an already-working feature.
-8. Worker task closure is not feature acceptance: keep final verification open until reviewed changes are merged and checked on main. Close the feature tasks, record final tracker state, and report behavior, final commit, test results, Git state, and verification limits. Release leases and return to waiting for the next feature request. Leave the NTM session running unless instructed to stop it.
-
-## Roles: backend and frontend
-1. Check your inbox for a current-run coordinator assignment; that assignment authorizes work within its scope without another human kickoff. Validate it in the canonical root tracker, mark it in progress there, and acquire an exclusive lease for your assigned directory (`backend/*` or `frontend/*`) before editing.
-2. Never modify files outside your assigned directory and never alter `API_CONTRACT.md`. Exception: when explicitly assigned the integration task, the backend worker may create root-level `run.sh` after acquiring a file lease for it.
-3. Test locally and commit your changes on your assigned worktree branch.
-4. Close only your implementation task via `br close <TASK_ID>` in the canonical root tracker, release your leases, and report a summary, test results, commit SHA, and branch/worktree to the coordinator. Do not close the final verification task.' > AGENTS.md
-
+cp ../mini-hub-codex/templates/AGENTS.md AGENTS.md
 git add AGENTS.md
 git commit -m "docs: add base Hub-and-Spoke protocol in AGENTS.md"
 ```
@@ -237,9 +212,9 @@ The coordinator handles task assignment and delivery from there. After this buil
 Commit instruction changes before spawning. Existing worktrees can retain older `AGENTS.md` files even when the root checkout has newer instructions. Before restarting a team, inspect `git worktree list` and each worktree's status and HEAD. For clean, inactive worktrees whose branches can fast-forward to `main`, update each one with:
 
 ```fish
-git -C .ntm/worktrees/mini-hub-codex/cod_1 merge --ff-only main
-git -C .ntm/worktrees/mini-hub-codex/cod_2 merge --ff-only main
-git -C .ntm/worktrees/mini-hub-codex/cod_3 merge --ff-only main
+git -C .ntm/worktrees/tutorial-1-app/cod_1 merge --ff-only main
+git -C .ntm/worktrees/tutorial-1-app/cod_2 merge --ff-only main
+git -C .ntm/worktrees/tutorial-1-app/cod_3 merge --ff-only main
 ```
 
 Stop if any update fails; inspect the branch instead of resetting it. Do not update branches while workers are editing. Verify all three worktrees received the instruction changes. Restart agents after updating startup instructions: changing the file alone does not replace instructions already loaded into a running conversation. In the second iteration, one worker paused because its loaded rules still rejected legacy bindings; the human explicitly confirmed the compatibility exception before it resumed.
@@ -249,7 +224,7 @@ Stop if any update fails; inspect the branch instead of resetting it. Do not upd
 Refresh and inspect the current mapping after startup:
 
 ```fish
-ntm mapping --session mini-hub-codex --json
+ntm mapping --session tutorial-1-app --json
 ```
 
 The coordinator reads this mapping itself. You do not need to copy generated names into `AGENTS.md` or startup prompts. Pause dispatch on missing identities, mismatches, stale/dead panes, or unverified bindings outside the local compatibility rule below. Refresh the mapping after restarting or replacing an agent.
@@ -262,7 +237,7 @@ Agents can use MCP Agent Mail `resolve_pane_identity` to resolve their own pane 
 
 The second iteration reported `legacy-unverified` bindings with `binding_verified: false`. All three entries had current assignments, running panes, equal assigned/resolved names, matching recorded/pane PIDs, and an empty `discrepancies` list. These checks do not make a legacy binding verified.
 
-The base rules in Step 2 and the repository's `AGENTS.md` include this compatibility exception for the local tutorial, so fresh copies inherit it without a separate per-run edit:
+The base rules in Step 2 and the shared `templates/AGENTS.md` include this compatibility exception for the local tutorial, so fresh copies inherit it without a separate per-run edit:
 
 > Check identities before messaging. For this local tutorial, allow legacy-unverified bindings only when assignment_state is current, lifecycle is running, assigned_name equals resolved_name, recorded_pid equals pane_pid, and discrepancies is empty. The binding remains unverified. Pause on missing identities, mismatches, or stale/dead panes; never guess a name or register a replacement recipient.
 
@@ -293,7 +268,7 @@ Agent Mail also accepts explicit task-style names, but changing an NTM-managed i
 Use MCP Agent Mail for messages **between agents**. `ntm mail send` sends as **HumanOverseer**, so reserve it for your own interventions. For example, after looking up the current coordinator identity:
 
 ```fish
-ntm mail send mini-hub-codex --to <CURRENT_COORDINATOR_NAME> "Report progress and any blockers."
+ntm mail send tutorial-1-app --to <CURRENT_COORDINATOR_NAME> "Report progress and any blockers."
 ```
 
 ## Step 6: Monitor, verify, and run the application
@@ -301,14 +276,14 @@ ntm mail send mini-hub-codex --to <CURRENT_COORDINATOR_NAME> "Report progress an
 ### 1. Monitor live activity
 
 ```fish
-ntm dashboard mini-hub-codex
+ntm dashboard tutorial-1-app
 ```
 
-Press `q` to exit the dashboard. To inspect live panes, run `ntm attach mini-hub-codex`; detach from tmux with **Ctrl+b**, then **d**, to leave the agents running.
+Press `q` to exit the dashboard. To inspect live panes, run `ntm attach tutorial-1-app`; detach from tmux with **Ctrl+b**, then **d**, to leave the agents running.
 
 #### Leave the terminal view without stopping agents
 
-Press **Ctrl+b**, release both keys, then press **d**. This detaches your terminal while the agents keep running. Return with `ntm attach mini-hub-codex`.
+Press **Ctrl+b**, release both keys, then press **d**. This detaches your terminal while the agents keep running. Return with `ntm attach tutorial-1-app`.
 
 `q` exits the NTM dashboard, not an attached tmux view. Commands such as `exit`, **Ctrl+d**, and **Ctrl+c** act on the selected shell or agent; they are not detach commands. Closing a worker pane can end its agent while leaving the session and other panes alive.
 
@@ -317,7 +292,7 @@ Press **Ctrl+b**, release both keys, then press **d**. This detaches your termin
 Inspect the session before restarting anything. Run these from the canonical project root, using your actual session name:
 
 ```fish
-set team_session 'mini-hub-codex'
+set team_session 'tutorial-1-app'
 ntm list --json
 ntm coordinator status "$team_session" --json
 ntm mapping --session "$team_session" --json
@@ -360,18 +335,18 @@ git status --short --branch
 git log -3 --oneline
 ```
 
-> **Merge checkpoint:** If tasks are closed in worktrees but changes are missing from `main`, inspect `ntm worktrees status mini-hub-codex`. Review the changes against [API_CONTRACT.md](API_CONTRACT.md) before merging.
+> **Merge checkpoint:** If tasks are closed in worktrees but changes are missing from `main`, inspect `ntm worktrees status tutorial-1-app`. Review the changes against `API_CONTRACT.md` in the generated project before merging.
 
 The coordinator previews each merge after reviewing the worker commit and testing it. For example, for backend:
 
 ```fish
-ntm worktrees merge cod_2 --session mini-hub-codex --dry-run --json
+ntm worktrees merge cod_2 --session tutorial-1-app --dry-run --json
 ```
 
 Check that the proposed source and target commits match the reviewed worker commit and current `main`. Substitute those exact commit IDs before merging:
 
 ```fish
-ntm worktrees merge cod_2 --session mini-hub-codex --expected-source <REVIEWED_WORKER_SHA> --expected-target <REVIEWED_MAIN_SHA> --json
+ntm worktrees merge cod_2 --session tutorial-1-app --expected-source <REVIEWED_WORKER_SHA> --expected-target <REVIEWED_MAIN_SHA> --json
 ```
 
 Use `cod_3` for frontend and `cod_2` again for integration. If either commit changes, repeat the review and preview instead of using stale IDs.
@@ -420,7 +395,7 @@ To request another feature, keep the session running and continue to Step 7. Det
 
 ```fish
 ntm list
-ntm kill mini-hub-codex
+ntm kill tutorial-1-app
 ```
 
 Confirm if prompted. Killing the session leaves the repository, commits, and worktrees in place. Finish with `git status --short --branch` and `git log -3 --oneline` to record the final state.
@@ -432,7 +407,7 @@ Run `ntm list` again to confirm the target session is gone. Other sessions, if p
 Keep the existing team running. Open its terminals:
 
 ```fish
-ntm attach mini-hub-codex
+ntm attach tutorial-1-app
 ```
 
 Select the coordinator (`cod_1`) and submit the behavior you want, for example:
@@ -467,12 +442,4 @@ For the next feature, record whether one request reached a verified result witho
 
 Keep NTM auto-assignment and workflow experiments outside the normal path for now. Consider them when a concrete problem appears, such as repeated stalls, missed stage transitions, or a backlog too large for the current coordinator. The success measure is fewer human interventions, not the number of enabled integrations.
 
-### Validation notes: mini-hub-codex-3
-
-On 2026-12-29, after the startup recovery recorded in Step 6, the human sent one initial-build request through `ntm mail send` to coordinator WhiteHarbor. The tracker was empty. The coordinator accepted the request without another kickoff and created four tasks: backend, frontend, launcher, and final verification. PearlKnoll and RubyCrane implemented their assigned scopes; WhiteHarbor reviewed exact commits, merged them, assigned launcher integration, and independently verified the result on main.
-
-All four tasks closed at final commit `88e590579dbe6ba7248cf410cdb0d99165e7ef6b`. Verification passed: five backend and two frontend component tests, fresh dependency installation, live API/CORS/static serving, port-conflict rejection, signal and child-exit cleanup, and real Chromium add/toggle/reload, offline recovery, and desktop/mobile checks. Tasks remain in memory and reset on API restart; Safari, Firefox, and assistive technologies were not tested.
-
-After the build request, no human task creation, worker messaging, continuation nudge, duplicate authorization, or implementation fix was needed. The observing assistant only read this project's state and agent output; it sent no additional agent instructions. Startup prompt recovery and the user-authorized session recreation happened before the request and are recorded separately. All checkouts were clean, leases released, application services stopped, and the NTM session left running. No remote push occurred.
-
-The final verification task `mini-hub-codex-3-nxg` records the evidence and limits. Temporary artifacts were saved under `/private/tmp/hub113-verification/` and `/private/tmp/mini-hub-codex-3-build-validation.json`; these paths are local evidence, not portable prerequisites. This validates one initial build from one request, not unattended recovery of in-flight work or every future feature.
+See [validation results and limits](VALIDATION.md) for the recorded initial build.
